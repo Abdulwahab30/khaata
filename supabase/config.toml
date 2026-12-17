@@ -1,0 +1,2 @@
+[functions.push]
+verify_jwt = false # authenticated by x-webhook-secret instead

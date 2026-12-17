@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@700&display=block" rel="stylesheet">
+<body><pre id="out">pending</pre>
+<script>
+const GREEN = '#2F4A38', IVORY = '#F6F3EC', RUST = '#C8684B', SAGE = '#A9C8AC', NIGHT = '#121512';
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+// The word plus its ledger line, cropped to the ink so it can be centred exactly.
+function mark(word, line) {
+  const c = canvas(1600, 1600), x = c.getContext('2d');
+  x.font = "700 420px 'Noto Nastaliq Urdu'"; x.direction = 'rtl'; x.textAlign = 'center';
+  x.fillStyle = word; x.fillText('کھاتہ', 800, 850);
+  const box = () => {
+    const d = x.getImageData(0, 0, 1600, 1600).data; let l = 1600, t = 1600, r = 0, b = 0;
+    for (let j = 0; j < 1600; j++) for (let i = 0; i < 1600; i++) if (d[(j * 1600 + i) * 4 + 3] > 8) {
+      l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j);
+    }
+    return [l, t, r - l + 1, b - t + 1];
+  };
+  const [l, t, w, h] = box();
+  x.fillStyle = line; x.beginPath(); x.roundRect(l + w * .2, t + h + 56, w * .6, 30, 15); x.fill();
+  const [L, T, W, H] = box(), out = canvas(W, H);
+  out.getContext('2d').drawImage(c, L, T, W, H, 0, 0, W, H);
+  return out;
+}
+
+// size: pixels. span: share of the width the mark takes. shape: full | rounded | none.
+function image(m, size, span, shape, bg = GREEN) {
+  const c = canvas(size, size), x = c.getContext('2d');
+  if (shape !== 'none') { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, size, size, shape === 'rounded' ? size * .22 : 0); x.fill(); }
+  const s = size * span / Math.max(m.width, m.height), w = m.width * s, h = m.height * s;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(m, (size - w) / 2, (size - h) / 2, w, h);
+  return c.toDataURL('image/png');
+}
+
+document.fonts.load("700 420px 'Noto Nastaliq Urdu'", 'کھاتہ').then(fonts => {
+  if (!fonts.length) throw new Error('font did not load');
+  const onGreen = mark(IVORY, RUST), onPaper = mark(GREEN, RUST), onNight = mark(SAGE, RUST), white = mark('#fff', '#fff');
+  const res = 'android/app/src/main/res/', files = {};
+  for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
+    files[`${res}mipmap-${d}/ic_launcher.png`] = image(onGreen, 48 * k, .74, 'rounded');
+    files[`${res}mipmap-${d}/ic_launcher_foreground.png`] = image(onGreen, 108 * k, .43, 'none');
+    files[`${res}mipmap-${d}/ic_launcher_monochrome.png`] = image(white, 108 * k, .43, 'none');
+    files[`${res}drawable-${d}/ic_notification.png`] = image(white, 24 * k, .96, 'none');
+    // Android 12 shows only the middle two thirds of a splash icon.
+    files[`${res}drawable-${d}/splash_logo.png`] = image(onPaper, 288 * k, .46, 'none');
+    files[`${res}drawable-night-${d}/splash_logo.png`] = image(onNight, 288 * k, .46, 'none');
+  }
+  files['web/favicon.png'] = image(onGreen, 64, .80, 'rounded');
+  for (const n of [192, 512]) {
+    files[`web/icons/Icon-${n}.png`] = image(onGreen, n, .74, 'rounded');
+    files[`web/icons/Icon-maskable-${n}.png`] = image(onGreen, n, .56, 'full');
+  }
+  files['assets/brand/mark_light.png'] = image(onPaper, 512, .98, 'none');
+  files['assets/brand/mark_dark.png'] = image(onNight, 512, .98, 'none');
+  files['branding/icon-1024.png'] = image(onGreen, 1024, .72, 'full');
+  document.getElementById('out').textContent = 'JSON' + JSON.stringify(files) + 'END';
+}).catch(e => document.getElementById('out').textContent = 'ERROR ' + e.message);
+</script>
